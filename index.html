@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>🌿 光合作用增产思路云同步版</title>
+    <script src="https://cdn.jsdelivr.net/npm/hydrogen-js-sdk@2.2.3/dist/Bmob-2.2.3.min.js"></script>
+    <style>
+        /* 继承您的精美样式 */
+        body { background: #e8f3e4; font-family: sans-serif; padding: 20px; }
+        .dashboard { max-width: 1200px; margin: 0 auto; display: flex; gap: 20px; flex-wrap: wrap; }
+        .card { background: white; border-radius: 25px; padding: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.05); flex: 1; min-width: 350px; }
+        h2 { color: #1c4d2d; border-left: 6px solid #2b7a3e; padding-left: 15px; }
+        textarea, input { width: 100%; border: 1.5px solid #cbe5c6; border-radius: 12px; padding: 10px; margin: 8px 0; box-sizing: border-box; }
+        .btn-submit { background: #2b7a3e; color: white; border: none; padding: 15px; border-radius: 30px; width: 100%; cursor: pointer; font-weight: bold; }
+        .sub-card { background: #fafdf6; border-radius: 15px; padding: 15px; margin-bottom: 15px; border-left: 5px solid #6fbf4c; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .label { font-weight: bold; color: #2b7a3e; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="card">
+        <h2>🌿 提交增产方案</h2>
+        <input type="text" id="groupName" placeholder="🏷️ 小组名称/编号">
+        <textarea id="rawMaterial" rows="2" placeholder="🌾 原料调控 (CO₂/水)"></textarea>
+        <textarea id="condition" rows="2" placeholder="☀️ 条件调控 (光照/温度)"></textarea>
+        <textarea id="spatial" rows="2" placeholder="🌿 空间优化 (光合面积)"></textarea>
+        <textarea id="other" rows="2" placeholder="✨ 其他创新思路"></textarea>
+        <button class="btn-submit" onclick="sendToCloud()">🚀 立即提交到云端</button>
+    </div>
+
+    <div class="card">
+        <h2>🧑‍🏫 实时看板 (云同步)</h2>
+        <div id="board">正在连接云数据库...</div>
+    </div>
+</div>
+
+<script>
+    // 初始化 Bmob
+    Bmob.initialize("82e391419403c960", "342815eb94da31f19ed7a90a8d051713");
+
+    // 提交数据
+    function sendToCloud() {
+        const group = document.getElementById('groupName').value.trim();
+        if(!group) return alert("请填写小组名！");
+
+        const query = Bmob.Query("Task");
+        
+        // 关键修复：显式设置 ACL 权限，允许所有人查看和编辑
+        const acl = Bmob.ACL();
+        acl.setPublicReadAccess(true);
+        acl.setPublicWriteAccess(true);
+        query.set("ACL", acl);
+
+        query.set("groupName", group);
+        query.set("rawMaterial", document.getElementById('rawMaterial').value);
+        query.set("condition", document.getElementById('condition').value);
+        query.set("spatial", document.getElementById('spatial').value);
+        query.set("other", document.getElementById('other').value);
+        
+        query.save().then(res => {
+            alert("✅ 提交成功！");
+            // 清空输入
+            document.querySelectorAll('input, textarea').forEach(i => i.value = '');
+            fetchCloudData(); // 立即刷新
+        }).catch(err => {
+            alert("❌ 提交失败：" + err.error + " (错误码:" + err.code + ")");
+            console.error(err);
+        });
+    }
+
+    // 获取数据
+    function fetchCloudData() {
+        const query = Bmob.Query("Task");
+        query.order("-createdAt").find().then(results => {
+            let html = '';
+            if(results.length === 0) {
+                html = '<p>等待学生提交中...</p>';
+            } else {
+                results.forEach(res => {
+                    html += `
+                        <div class="sub-card">
+                            <div style="font-weight:800; color:#1f5420; margin-bottom:8px;">📌 ${res.groupName}</div>
+                            <div class="item"><span class="label">原料:</span> ${res.rawMaterial || '-'}</div>
+                            <div class="item"><span class="label">条件:</span> ${res.condition || '-'}</div>
+                            <div class="item"><span class="label">空间:</span> ${res.spatial || '-'}</div>
+                            <div class="item"><span class="label">创新:</span> ${res.other || '-'}</div>
+                        </div>`;
+                });
+            }
+            document.getElementById('board').innerHTML = html;
+        }).catch(err => {
+            document.getElementById('board').innerHTML = "❌ 数据加载失败: " + err.error;
+        });
+    }
+
+    // 每 5 秒自动同步一次
+    setInterval(fetchCloudData, 5000);
+    fetchCloudData();
+</script>
+
+</body>
+</html>
